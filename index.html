@@ -1,0 +1,1164 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Love Space</title>
+    
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#ff6b81">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="apple-touch-icon" href="icon.jpg">
+    <link rel="icon" href="icon.jpg" type="image/jpeg">
+    
+    <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    
+    <style>
+        :root {
+            --primary: #ff6b81;
+            --primary-dark: #ff4757;
+            --text-main: #2f3542;
+            --bg-gradient: linear-gradient(135deg, #a18cd1 0%, #fbc2eb 100%);
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+        body {
+            font-family: 'Quicksand', sans-serif;
+            background: var(--bg-gradient);
+            margin: 0; height: 100vh; overflow: hidden;
+            display: flex; flex-direction: column; color: var(--text-main);
+            touch-action: pan-x pan-y; user-select: none; -webkit-user-select: none;
+        }
+
+        /* --- BACKGROUND FX --- */
+        .bg-hearts { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; overflow: hidden; }
+        .bg-heart {
+            position: absolute; bottom: -10vh; 
+            background-color: rgba(255, 255, 255, 0.6);
+            width: 20px; height: 20px; transform: rotate(45deg); 
+            animation: flyUp linear infinite;
+        }
+        .bg-heart::before, .bg-heart::after { content: ""; position: absolute; width: 100%; height: 100%; background-color: inherit; border-radius: 50%; }
+        .bg-heart::before { top: -50%; left: 0; }
+        .bg-heart::after { left: -50%; top: 0; }
+        @keyframes flyUp { 0% { transform: translateY(0) rotate(45deg) scale(0.8); opacity: 0; } 20% { opacity: 0.8; } 100% { transform: translateY(-120vh) rotate(45deg) scale(1.2); opacity: 0; } }
+
+        /* --- LAYOUT --- */
+        .app-container { flex: 1; overflow-y: hidden; position: relative; display: flex; flex-direction: column; padding-top: env(safe-area-inset-top); z-index: 1; }
+        .tab-content { display: none; height: 100%; overflow-y: auto; padding: 20px 20px 100px 20px; scroll-behavior: smooth; }
+        .tab-content.active { display: block; animation: slideUp 0.4s cubic-bezier(0.165, 0.84, 0.44, 1); }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* --- COMPONENTS --- */
+        .card {
+            background: rgba(255, 255, 255, 0.75); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+            border-radius: 24px; padding: 20px; margin-bottom: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.05); border: 1px solid rgba(255, 255, 255, 0.6);
+            transition: transform 0.2s;
+        }
+        .card:active { transform: scale(0.98); }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #ff9a9e 0%, #fecfef 99%, #fecfef 100%);
+            background: linear-gradient(to right, #ff758c 0%, #ff7eb3 100%);
+            color: white; border: none; width: 100%; padding: 15px;
+            border-radius: 16px; font-weight: 700; font-size: 1rem; 
+            box-shadow: 0 5px 15px rgba(255, 117, 140, 0.4); cursor: pointer;
+        }
+        .btn-primary.disabled { background: #ccc; box-shadow: none; cursor: default; }
+
+        /* --- LOGIN SCREEN --- */
+        .login-overlay { 
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #ffffff; z-index: 9999; 
+            display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 30px; 
+        }
+        .login-icon { font-size: 4rem; margin-bottom: 10px; animation: float 3s ease-in-out infinite; }
+        @keyframes float { 0% { transform: translateY(0px); } 50% { transform: translateY(-10px); } 100% { transform: translateY(0px); } }
+
+        .login-input-wrapper { position: relative; width: 100%; margin-bottom: 15px; }
+        .login-input { 
+            width: 100%; padding: 16px; border: 2px solid #f0f2f5; border-radius: 18px; 
+            background: #f9f9f9; font-size: 1rem; text-align: center; transition: 0.3s; outline: none;
+        }
+        .login-input:focus { border-color: var(--primary); background: #fff; box-shadow: 0 0 0 4px rgba(255, 107, 129, 0.1); }
+        .toggle-password {
+            position: absolute; right: 20px; top: 50%; transform: translateY(-50%);
+            color: #ccc; cursor: pointer; padding: 5px; font-size: 1.1rem;
+        }
+        .toggle-password.active { color: var(--primary); }
+
+        /* --- HOME TAB --- */
+        .counter-box {
+            font-size: 3rem; font-weight: 800; 
+            background: -webkit-linear-gradient(#ff758c, #ff7eb3); -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            margin: 5px 0; text-shadow: 0 5px 15px rgba(255, 117, 140, 0.2);
+        }
+        @keyframes beat { 0% { transform: scale(1); } 50% { transform: scale(1.1); } 100% { transform: scale(1); } }
+
+        /* --- SETTINGS TOGGLE SWITCH --- */
+        .setting-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #eee; }
+        .setting-row:last-child { border-bottom: none; }
+        .switch { position: relative; display: inline-block; width: 50px; height: 28px; }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #ccc; -webkit-transition: .4s; transition: .4s; border-radius: 34px; }
+        .slider:before { position: absolute; content: ""; height: 22px; width: 22px; left: 3px; bottom: 3px; background-color: white; -webkit-transition: .4s; transition: .4s; border-radius: 50%; box-shadow: 0 2px 5px rgba(0,0,0,0.2); }
+        input:checked + .slider { background-color: var(--primary); }
+        input:checked + .slider:before { transform: translateX(22px); }
+
+        /* --- CHAT TAB --- */
+        #tab-chat { 
+            padding: 0; background: #fff; display: none; flex-direction: column; height: 100%; 
+            position: fixed; top: 0; left: 0; width: 100%; z-index: 200;
+        }
+        #tab-chat.active { display: flex; animation: slideInRight 0.3s ease; }
+        @keyframes slideInRight { from { transform: translateX(100%); } to { transform: translateX(0); } }
+
+        .chat-header {
+            padding: 15px 20px; padding-top: max(15px, env(safe-area-inset-top));
+            background: rgba(255,255,255,0.8); backdrop-filter: blur(20px);
+            border-bottom: 1px solid rgba(0,0,0,0.05); display: flex; align-items: center; gap: 15px;
+            position: sticky; top: 0; z-index: 10;
+        }
+        .chat-user-avatar { width: 42px; height: 42px; border-radius: 50%; background-size: cover; border: 2px solid var(--primary); }
+
+        .chat-list { flex: 1; overflow-y: auto; padding: 15px; padding-bottom: 90px; display: flex; flex-direction: column; gap: 6px; background: #fff; }
+        .msg-row { display: flex; align-items: flex-end; }
+        .msg-row.mine { justify-content: flex-end; }
+        .msg-row.theirs { justify-content: flex-start; }
+        .avatar { width: 30px; height: 30px; border-radius: 50%; background-size: cover; margin: 0 8px 4px 0; border: 1px solid #eee; }
+
+        .msg { max-width: 75%; padding: 10px 16px; border-radius: 20px; font-size: 0.95rem; line-height: 1.4; position: relative; word-wrap: break-word; display: flex; flex-direction: column; box-shadow: 0 2px 5px rgba(0,0,0,0.03); }
+        .msg.mine { background: linear-gradient(135deg, #ff6b81 0%, #ff4757 100%); color: white; border-bottom-right-radius: 4px; }
+        .msg.theirs { background: #f0f2f5; color: #1c1e21; border-bottom-left-radius: 4px; }
+
+        .msg-status { font-size: 0.65rem; align-self: flex-end; margin-top: 2px; opacity: 0.8; display: flex; align-items: center; gap: 2px; }
+        .msg.theirs .msg-status { display: none; }
+
+        .msg-footer { display: flex; align-items: center; justify-content: flex-end; gap: 4px; margin-top: 4px; opacity: 0.7; font-size: 0.65rem; }
+        .msg.theirs .msg-footer { justify-content: flex-start; opacity: 0.6; }
+        .msg-time { font-weight: 500; }
+        .seen-icon.active { color: #2ed573; font-weight: bold; }
+
+        @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px) rotate(-5deg); } 75% { transform: translateX(5px) rotate(5deg); } }
+
+        /* TYPING INDICATOR */
+        .typing-indicator { 
+            display: none; align-items: center; gap: 4px; margin-left: 45px; margin-bottom: 10px;
+            background: #f0f2f5; padding: 10px 15px; border-radius: 20px; width: fit-content; border-bottom-left-radius: 4px;
+        }
+        .dot { width: 6px; height: 6px; background: #90949c; border-radius: 50%; animation: bounce 1.4s infinite ease-in-out both; }
+        .dot:nth-child(1) { animation-delay: -0.32s; }
+        .dot:nth-child(2) { animation-delay: -0.16s; }
+        @keyframes bounce { 0%, 80%, 100% { transform: scale(0); } 40% { transform: scale(1); } }
+
+        /* INPUT BAR & MENU */
+        .chat-input-bar {
+            position: absolute; bottom: 0; left: 0; width: 100%;
+            padding: 10px 15px; padding-bottom: max(15px, env(safe-area-inset-bottom));
+            background: rgba(255,255,255,0.9); backdrop-filter: blur(10px);
+            border-top: 1px solid rgba(0,0,0,0.05); display: flex; gap: 10px; align-items: center; z-index: 20;
+        }
+        .chat-input { flex: 1; padding: 12px 18px; border-radius: 25px; border: none; background: #f0f2f5; font-size: 1rem; outline: none; transition:0.2s; }
+        .chat-input:focus { background: #e4e6eb; }
+        .send-btn {
+            width: 45px; height: 45px; border: none;
+            background: linear-gradient(45deg, #ff6b81, #ff4757); color: white; font-size: 1.2rem; cursor: pointer;
+            border-radius: 50%; display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 4px 15px rgba(255, 107, 129, 0.4); transition: transform 0.2s; margin-left: 5px;
+        }
+        .send-btn:active { transform: scale(0.9); }
+
+        .plus-menu {
+            position: absolute; bottom: 80px; left: 15px;
+            background: rgba(255, 255, 255, 0.9); backdrop-filter: blur(20px); border-radius: 24px; padding: 15px; width: 240px;
+            display: grid; grid-template-columns: 1fr 1fr; gap: 15px; box-shadow: 0 10px 40px rgba(0,0,0,0.15);
+            transform: scale(0); transform-origin: bottom left; transition: 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); z-index: 50;
+        }
+        .plus-menu.show { transform: scale(1); }
+        .menu-item { display: flex; flex-direction: column; align-items: center; gap: 5px; background: transparent; border: none; cursor: pointer; color: #333; font-weight: 600; font-size: 0.8rem; }
+        .menu-icon { width: 50px; height: 50px; border-radius: 18px; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; color: white; box-shadow: 0 5px 15px rgba(0,0,0,0.1); transition: 0.2s; }
+        .menu-item:active .menu-icon { transform: scale(0.9); }
+
+        /* --- BOTTOM NAV --- */
+        .bottom-nav {
+            position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); width: 90%; max-width: 400px;
+            background: rgba(255, 255, 255, 0.9); backdrop-filter: blur(15px); -webkit-backdrop-filter: blur(15px);
+            height: 70px; border-radius: 35px; display: flex; justify-content: space-around; align-items: center; 
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1); z-index: 100; transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .bottom-nav.hidden { transform: translate(-50%, 150%); }
+        .nav-item { font-size: 1.5rem; color: #b0b3b8; padding: 10px; position: relative; transition: 0.3s; }
+        .nav-item.active { color: var(--primary); transform: translateY(-5px); }
+
+        .notification-badge {
+            position: absolute; top: 5px; right: 5px; background-color: #ff4757; color: white;
+            border-radius: 10px; padding: 2px 6px; font-size: 0.7rem; font-weight: bold;
+            border: 2px solid white; box-shadow: 0 2px 5px rgba(0,0,0,0.2); display: none; animation: bounceIn 0.3s;
+        }
+        @keyframes bounceIn { 0%{transform: scale(0);} 50%{transform: scale(1.2);} 100%{transform: scale(1);} }
+
+        /* --- STORE STYLES (XỊN XÒ) --- */
+        .level-bar-container { width: 100%; background: #e0e0e0; border-radius: 10px; height: 12px; margin-top: 5px; overflow: hidden; box-shadow: inset 0 2px 5px rgba(0,0,0,0.1); }
+        .level-bar { height: 100%; background: linear-gradient(90deg, #ff9a9e, #ff6b81, #ff9ff3); width: 0%; transition: 1s cubic-bezier(0.25, 1, 0.5, 1); border-radius: 10px; }
+
+        .mission-item { display: flex; justify-content: space-between; align-items: center; padding: 15px; border-bottom: 1px dashed #eee; transition: 0.2s; }
+        .mission-item:last-child { border-bottom: none; }
+        .mission-info { display: flex; flex-direction: column; gap: 2px; }
+        .mission-name { font-weight: 700; color: #333; font-size: 0.95rem; }
+        .mission-points { font-size: 0.8rem; color: #ff6b81; font-weight: 600; display: flex; align-items: center; gap: 4px; }
+
+        .mission-btn { padding: 6px 14px; border-radius: 20px; border: none; font-size: 0.8rem; font-weight: 700; cursor: pointer; transition: 0.2s; box-shadow: 0 3px 8px rgba(0,0,0,0.1); }
+        .mission-btn:active { transform: scale(0.95); }
+        .mission-btn.do { background: linear-gradient(45deg, #2ed573, #7bed9f); color: white; }
+        .mission-btn.done { background: #dfe4ea; color: #747d8c; cursor: default; box-shadow: none; }
+        .mission-btn.wait { background: #ffa502; color: white; cursor: default; }
+        .mission-btn.approve { background: linear-gradient(45deg, #ff4757, #ff6b81); color: white; animation: pulseBtn 1.5s infinite; }
+
+        @keyframes pulseBtn { 0% { box-shadow: 0 0 0 0 rgba(255, 71, 87, 0.4); } 70% { box-shadow: 0 0 0 10px rgba(255, 71, 87, 0); } 100% { box-shadow: 0 0 0 0 rgba(255, 71, 87, 0); } }
+
+        .voucher-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 15px; }
+        .voucher-card { background: white; padding: 15px; border-radius: 20px; text-align: center; border: 1px solid #f0f0f0; transition: 0.2s; box-shadow: 0 5px 15px rgba(0,0,0,0.03); }
+        .voucher-card:active { transform: scale(0.95); border-color: var(--primary); }
+        .voucher-icon { font-size: 2.5rem; margin-bottom: 5px; }
+        .voucher-name { font-weight: 700; font-size: 0.95rem; color: #2f3542; }
+        .voucher-price { color: #ff4757; font-weight: bold; margin-top: 5px; font-size: 0.9rem; background: #ffeaa7; display: inline-block; padding: 2px 10px; border-radius: 10px; }
+
+        /* --- IMAGE VIEWER --- */
+        .image-viewer { 
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%; 
+            background: rgba(0,0,0,0.9); z-index: 9999; display: none; 
+            justify-content: center; align-items: center; flex-direction: column; 
+            animation: fadeIn 0.2s;
+        }
+        .image-viewer img { max-width: 95%; max-height: 80%; border-radius: 10px; box-shadow: 0 0 20px rgba(0,0,0,0.5); }
+        .close-img { color: white; font-size: 2rem; margin-bottom: 20px; cursor: pointer; background: rgba(255,255,255,0.2); width: 50px; height: 50px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+
+        /* --- UTILS --- */
+        .modal-overlay, .opt-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 2000; display: none; align-items: center; justify-content: center; }
+        .modal-content { background: white; width: 85%; padding: 25px; border-radius: 24px; animation: popIn 0.3s; }
+        @keyframes popIn { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+        /* RPS MODAL STYLE */
+        .rps-options { display: flex; justify-content: space-around; margin-top: 20px; }
+        .rps-btn { font-size: 3rem; background: none; border: none; cursor: pointer; transition: 0.2s; filter: drop-shadow(0 5px 5px rgba(0,0,0,0.1)); }
+        .rps-btn:hover { transform: scale(1.2); }
+
+        .options-modal { position: fixed; bottom: 0; left: 0; width: 100%; background: white; border-radius: 24px 24px 0 0; z-index: 3000; padding: 25px; transform: translateY(100%); transition: 0.3s; box-shadow: 0 -10px 40px rgba(0,0,0,0.1); }
+        .options-modal.show { transform: translateY(0) !important; }
+        .card::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(
+                120deg,
+                rgba(255,255,255,0.15),
+                rgba(255,255,255,0.05),
+                rgba(255,255,255,0.15)
+            );
+            opacity: 0;
+            transition: opacity 0.4s ease;
+            pointer-events: none;
+        }
+
+        .card:hover::after {
+            opacity: 1;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="bg-hearts" id="bgHearts"></div>
+
+    <div class="login-overlay" id="loginScreen">
+        <div class="login-icon">💞</div>
+        <h1 style="color: var(--primary-dark); margin: 0; font-size: 2.2rem;">Love Space</h1>
+        <p style="color: #888; margin-bottom: 30px;">Thế giới riêng của chúng mình</p>
+        
+        <div class="login-input-wrapper">
+            <input type="text" id="username" class="login-input" placeholder="Tên tài khoản (VanGiang / KhanhHuyen)">
+        </div>
+        
+        <div class="login-input-wrapper">
+            <input type="password" id="password" class="login-input" placeholder="Mật khẩu bí mật">
+            <i class="fas fa-eye toggle-password" onclick="togglePassword(this)"></i>
+        </div>
+        
+        <p id="loginError" style="color: #ff4757; font-weight:bold; font-size: 0.9rem; display: none; margin-bottom: 15px;"><i class="fas fa-exclamation-circle"></i> Sai thông tin rồi bbi ơi!</p>
+        <button class="btn-primary" onclick="handleLogin()" style="width: 100%; padding: 18px; font-size: 1.1rem; box-shadow: 0 10px 30px rgba(255, 71, 87, 0.3);">Vào ngay ❤️</button>
+    </div>
+
+    <div class="app-container">
+        
+        <div id="tab-home" class="tab-content active">
+            <div class="card" style="text-align: center; margin-top: 20px; padding: 40px 20px;">
+                <div style="font-size: 4rem; margin-bottom: 10px; animation: beat 1.2s infinite;">❤️</div>
+                <div style="color: #666; letter-spacing: 1px;">CHÚNG MÌNH ĐÃ YÊU NHAU</div>
+                <div class="counter-box" id="daysCount">...</div>
+                <div id="startDateDisplay" style="color: #999; font-size: 0.9rem;">Từ ngày: ...</div>
+            </div>
+            
+            <div class="card">
+                <h3 style="margin-top:0; text-align:center; color: var(--primary-dark);">Hôm nay em thế nào?</h3>
+                <div style="display: flex; justify-content: space-around; font-size: 2.2rem; margin-top: 20px;">
+                    <div onclick="selectMood('Vui 😄')" style="text-align:center; opacity:0.8; transition:0.2s; cursor:pointer;" onmousedown="this.style.transform='scale(0.9)'" onmouseup="this.style.transform='scale(1)'">😄<div style="font-size:0.8rem; margin-top:5px; color:#555;">Vui</div></div>
+                    <div onclick="selectMood('Buồn 😢')" style="text-align:center; opacity:0.8; transition:0.2s; cursor:pointer;" onmousedown="this.style.transform='scale(0.9)'" onmouseup="this.style.transform='scale(1)'">😢<div style="font-size:0.8rem; margin-top:5px; color:#555;">Buồn</div></div>
+                    <div onclick="selectMood('Mệt 😴')" style="text-align:center; opacity:0.8; transition:0.2s; cursor:pointer;" onmousedown="this.style.transform='scale(0.9)'" onmouseup="this.style.transform='scale(1)'">😴<div style="font-size:0.8rem; margin-top:5px; color:#555;">Mệt</div></div>
+                    <div onclick="selectMood('Yêu 🥰')" style="text-align:center; opacity:0.8; transition:0.2s; cursor:pointer;" onmousedown="this.style.transform='scale(0.9)'" onmouseup="this.style.transform='scale(1)'">🥰<div style="font-size:0.8rem; margin-top:5px; color:#555;">Yêu</div></div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3 style="margin-top:0"><i class="fas fa-calendar-day" style="color: #ffa502"></i> Sự kiện sắp tới</h3>
+                <div id="eventList" style="font-size: 0.9rem;"></div>
+                <button onclick="document.getElementById('eventModal').style.display='flex'" style="margin-top:15px; border:none; background:#f1f2f6; padding:12px; border-radius:12px; width:100%; color: var(--primary); font-weight:bold;"><i class="fas fa-plus"></i> Thêm sự kiện</button>
+            </div>
+            
+            <div class="card">
+                <h3 style="margin-top:0"><i class="fas fa-fire" style="color: #ff6b81"></i> Giữ lửa yêu thương</h3>
+                <button id="btnCheckin" class="btn-primary" onclick="doCheckIn()">Điểm danh ngay 🔥</button>
+                <div style="text-align:center; margin-top:10px; color:#777;">Streak hiện tại: <b id="streakNum" style="color:var(--primary); font-size:1.2rem;">0</b> ngày</div>
+            </div>
+        </div>
+
+        <div id="tab-memories" class="tab-content">
+            <h2 style="color: var(--primary-dark); margin-bottom: 20px;">Nhật ký tình yêu 📒</h2>
+            <div id="memoryList"></div>
+            <div style="height: 80px;"></div>
+            <button onclick="document.getElementById('memoryModal').style.display='flex'" 
+                style="position: fixed; bottom: 100px; right: 20px; width: 60px; height: 60px; border-radius: 50%; background: var(--primary); color: white; border: none; font-size: 1.5rem; box-shadow: 0 10px 25px rgba(255, 71, 87, 0.5); z-index: 50; display: flex; align-items: center; justify-content: center;">
+                <i class="fas fa-pen"></i>
+            </button>
+        </div>
+        
+        <div id="tab-store" class="tab-content">
+            <div class="card" style="background: linear-gradient(135deg, #fff 0%, #f9f9f9 100%);">
+                <div style="display:flex; align-items:center; gap:15px;">
+                    <div id="storeAvatar" style="width:65px; height:65px; border-radius:50%; background-size:cover; border:3px solid var(--primary); box-shadow: 0 4px 10px rgba(0,0,0,0.1);"></div>
+                    <div style="flex:1;">
+                        <h3 style="margin:0; color:var(--text-main); font-size:1.1rem;" id="storeRank">Level 1: Mới Yêu</h3>
+                        <div class="level-bar-container">
+                            <div id="storeProgressBar" class="level-bar"></div>
+                        </div>
+                        <div style="margin-top:8px; font-size:0.95rem; display:flex; justify-content:space-between; align-items:center;">
+                            <span>Điểm tích lũy:</span>
+                            <b style="color:#ff4757; font-size:1.1rem;" id="storePoints">0 ❤️</b>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <h3 style="color:var(--primary-dark); margin:25px 0 15px; display:flex; align-items:center; gap:8px;"><i class="fas fa-clipboard-list"></i> Nhiệm vụ hôm nay</h3>
+            <div class="card" id="missionList" style="padding:0; overflow:hidden;"></div>
+
+            <h3 style="color:var(--primary-dark); margin:25px 0 15px; display:flex; align-items:center; gap:8px;"><i class="fas fa-gift"></i> Cửa hàng Voucher</h3>
+            <div class="voucher-grid" id="voucherList"></div>
+            
+            <div style="height: 80px;"></div>
+        </div>
+
+        <div id="tab-chat" class="tab-content">
+            <div class="chat-header">
+                <button onclick="exitChatMode()" style="border:none; background:none; font-size:1.5rem; color:var(--primary); padding: 5px;"><i class="fas fa-chevron-left"></i></button>
+                <div style="display:flex; align-items:center; gap:12px; flex:1;">
+                    <div id="chatHeaderAvatar" class="chat-user-avatar"></div> 
+                    <div>
+                        <div id="chatHeaderName" style="font-weight: 700; color: #2f3542;">Người ấy ❤️</div>
+                        <div id="chatHeaderStatus" style="font-size:0.75rem; color:#ccc; display:flex; align-items:center; gap:4px;">
+                            <i class="fas fa-circle" style="font-size:6px;"></i> Ngoại tuyến
+                        </div>
+                    </div>
+                </div>
+                <i class="fas fa-phone" style="color: var(--primary); font-size: 1.3rem; padding: 10px; background: #fff0f3; border-radius: 50%;"></i>
+            </div>
+
+            <div class="chat-list" id="messageList"></div>
+            
+            <div id="typingIndicator" class="typing-indicator">
+                <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+            </div>
+
+            <div id="plusMenu" class="plus-menu">
+                <button class="menu-item" onclick="openRPSModal()">
+                    <div class="menu-icon" style="background: linear-gradient(135deg, #f6d365 0%, #fda085 100%);">✌️</div><span>Oẳn tù xì</span>
+                </button>
+                <button class="menu-item" onclick="handleFood()">
+                    <div class="menu-icon" style="background: linear-gradient(135deg, #84fab0 0%, #8fd3f4 100%);">🍜</div><span>Ăn gì?</span>
+                </button>
+                <button class="menu-item" onclick="handleDice()">
+                    <div class="menu-icon" style="background: linear-gradient(135deg, #ff9a9e 0%, #fecfef 100%);">🎲</div><span>Xúc xắc</span>
+                </button>
+                <button class="menu-item" onclick="document.getElementById('imgInput').click()">
+                    <div class="menu-icon" style="background: linear-gradient(135deg, #a18cd1 0%, #fbc2eb 100%);">📷</div><span>Gửi ảnh</span>
+                </button>
+            </div>
+            <input type="file" id="imgInput" accept="image/*" style="display: none;" onchange="handleImage(this)">
+
+            <div class="chat-input-bar">
+                <i class="fas fa-plus-circle" onclick="togglePlusMenu()" style="color: var(--primary); font-size: 1.8rem; cursor: pointer; padding: 5px;"></i>
+                <input type="text" id="msgInput" class="chat-input" placeholder="Nhắn tin..." onkeypress="if(event.key==='Enter') sendMessage()" oninput="handleTyping()">
+                <button class="send-btn" onclick="sendMessage()"><i class="fas fa-paper-plane"></i></button>
+            </div>
+        </div>
+
+        <div id="tab-settings" class="tab-content">
+            <h2 style="color: var(--primary-dark)">Cài đặt</h2>
+            
+            <div class="card">
+                <div class="setting-row">
+                    <span style="font-weight: 600;"><i class="fas fa-bell" style="color: #ffa502; margin-right: 10px;"></i> Thông báo</span>
+                    <label class="switch">
+                        <input type="checkbox" id="notifToggle" onchange="togglePush()">
+                        <span class="slider"></span>
+                    </label>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3 style="margin-top:0;">Ngày bắt đầu yêu</h3>
+                <input type="date" id="settingStartDate" class="login-input" style="text-align: left;">
+                <button class="btn-primary" onclick="saveSettings()" style="margin-top:15px">Lưu thay đổi</button>
+            </div>
+            <button onclick="logout()" style="width: 100%; padding: 18px; color: #ff4757; background: white; border: 2px solid #ff4757; border-radius: 18px; font-weight:bold; font-size: 1rem;">Đăng xuất</button>
+        </div>
+    </div>
+
+    <div class="bottom-nav">
+        <div class="nav-item active" onclick="switchTab('home', this)"><i class="fas fa-heart"></i></div>
+        <div class="nav-item" onclick="switchTab('memories', this)"><i class="fas fa-book-open"></i></div>
+        <div class="nav-item" onclick="switchTab('chat', this)">
+            <i class="fas fa-comments"></i>
+            <span class="notification-badge" id="chat-badge">0</span>
+        </div>
+        <div class="nav-item" onclick="switchTab('store', this)"><i class="fas fa-shopping-bag"></i></div>
+        <div class="nav-item" onclick="switchTab('settings', this)"><i class="fas fa-cog"></i></div>
+    </div>
+
+    <div class="image-viewer" id="imgViewer" onclick="this.style.display='none'">
+        <div class="close-img"><i class="fas fa-times"></i></div>
+        <img id="imgViewerContent" src="">
+    </div>
+
+    <div class="modal-overlay" id="eventModal">
+        <div class="modal-content">
+            <h3>Thêm sự kiện</h3>
+            <input id="evtName" class="login-input" placeholder="Tên sự kiện" style="margin-bottom:10px">
+            <input id="evtDate" type="date" class="login-input" style="margin-bottom:10px">
+            <div style="display:flex; gap:10px">
+                <button onclick="document.getElementById('eventModal').style.display='none'" style="flex:1; padding:10px; border-radius:10px; border:none; background:#f1f2f6;">Hủy</button>
+                <button class="btn-primary" onclick="saveEvent()" style="flex:1; padding:10px;">Lưu</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="rpsModal">
+        <div class="modal-content" style="text-align: center;">
+            <h2 style="color: var(--primary-dark); margin-bottom: 15px;">Ra đòn đi! 👊✋✌️</h2>
+            <p style="color: #666; margin-bottom: 20px;">Chọn đi, người kia sẽ không biết đâu 🤫</p>
+            <div class="rps-options">
+                <button class="rps-btn" onclick="submitRPS('rock')">👊</button>
+                <button class="rps-btn" onclick="submitRPS('paper')">✋</button>
+                <button class="rps-btn" onclick="submitRPS('scissors')">✌️</button>
+            </div>
+            <button onclick="document.getElementById('rpsModal').style.display='none'" style="margin-top:20px; padding:10px; background:none; border:none; color:#777; font-weight: bold;">Hủy</button>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="memoryModal">
+        <div class="modal-content">
+            <h3>Thêm kỷ niệm</h3>
+            <input id="memTitle" class="login-input" placeholder="Tiêu đề" style="margin-bottom:10px">
+            <input id="memDate" type="date" class="login-input" style="margin-bottom:10px">
+            <textarea id="memContent" class="login-input" style="height:100px; text-align:left; margin-bottom:10px" placeholder="Kể lại chút gì đó..."></textarea>
+            <div style="display:flex; gap:10px">
+                <button onclick="document.getElementById('memoryModal').style.display='none'" style="flex:1; padding:10px; border-radius:10px; border:none; background:#f1f2f6;">Hủy</button>
+                <button class="btn-primary" onclick="saveMemory()" style="flex:1; padding:10px;">Lưu</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="opt-overlay" id="optOverlay" onclick="closeOptModal()"></div>
+    <div class="options-modal" id="optModal" style="display:flex; flex-direction:column; gap:10px;">
+        <button onclick="triggerEdit()" style="padding:15px; border-radius:12px; border:none; background:#f1f2f6; font-weight:bold; font-size:1rem;">✏️ Sửa tin nhắn</button>
+        <button onclick="triggerDelete()" style="padding:15px; border-radius:12px; border:none; background:#ffeaa7; color:#ff4757; font-weight:bold; font-size:1rem;">🗑️ Thu hồi</button>
+        <button onclick="closeOptModal()" style="padding:15px; border-radius:12px; border:none; background:#eee; font-weight:bold; font-size:1rem;">Hủy</button>
+    </div>
+
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+    
+    <script>
+        // CONFIG
+        const firebaseConfig = {
+            apiKey: "AIzaSyAOHjawrqZjB-1NNLXAZvwU_MJfBzzDjxY",
+            authDomain: "lovechat-a2adf.firebaseapp.com",
+            projectId: "lovechat-a2adf",
+            storageBucket: "lovechat-a2adf.firebasestorage.app",
+            messagingSenderId: "1069849521874",
+            appId: "1:1069849521874:web:6254a28474d01246ab470b",
+            measurementId: "G-4SCK3JY5S1"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        // --- CẤU HÌNH THÔNG BÁO ---
+        const ONESIGNAL_APP_ID = "5adeff3d-ba7e-42fc-bf8d-da4255f4b436";
+        // 👇👇👇 QUAN TRỌNG: Hãy thay mã này bằng REST API KEY trong Settings > Keys & IDs của OneSignal
+        const ONESIGNAL_REST_API_KEY = "os_v2_app_llpp6pn2pzbpzp4n3jbfl5fug3plyryutaie7k4n7krizsswhmnxt2fo3hx6f5mokti5gqs62gsc6gk73y24qtqcafmhwpvr3zjp5yi"; 
+        // 👆👆👆 Ví dụ mã đúng thường trông như: "ZmVjZjJiMzkt..."
+
+        const ACCOUNTS = { "VanGiang": "19022004", "KhanhHuyen": "20112005" };
+        const AVATARS = {
+            "VanGiang": "https://scontent.fsgn5-9.fna.fbcdn.net/v/t39.30808-1/602015427_1409768037445989_3191282544714332463_n.jpg?stp=dst-jpg_s200x200_tt6&_nc_cat=102&ccb=1-7&_nc_sid=e99d92&_nc_ohc=xRRrVgxju88Q7kNvwH_KGvE&_nc_oc=AdmWwlWs5n6SeSjRN3ydIvhE-HuXu_ZY1kEJ2Q_t0Aa4gFUUeV3pWbN25elCia78CXQ&_nc_zt=24&_nc_ht=scontent.fsgn5-9.fna&_nc_gid=sUfP_HwiITwwzh5Uir73yQ&oh=00_AfpY3WzQFWuZ3guKazwdMCwCOd3sfxYdbYhKhTmj34r4ew&oe=6969BFA6",
+            "KhanhHuyen": "https://scontent.fsgn5-9.fna.fbcdn.net/v/t39.30808-1/572511509_1542269620439689_1988204354517392876_n.jpg?stp=dst-jpg_s200x200_tt6&_nc_cat=102&ccb=1-7&_nc_sid=1d2534&_nc_ohc=M54nYbwijDQQ7kNvwFvonfr&_nc_oc=AdlcOlTYxPmcfteT3hNC1HBNP-VDLA3YxuvpuZhfgr-iUXdJPJeNs7GqL9rYL7D8M1o&_nc_zt=24&_nc_ht=scontent.fsgn5-9.fna&_nc_gid=Q6xqzcovTOWeWOvYJYTuKw&oh=00_AfpUDrGfv5MOyLQunNi3UyV1yjISklvKnZnZP1ZFELy1_A&oe=6969CD98"
+        };
+
+        // --- GAME DATA CONFIG ---
+        const MISSIONS = [
+            // --- EASY: THÓI QUEN & KỶ LUẬT (Dễ làm, tốt cho bản thân) ---
+            { id: 'm1', name: 'Dậy sớm (Trước 7h)', points: 10, type: 'easy' },
+            { id: 'm2', name: 'Ngủ sớm (Trước 12h đêm)', points: 10, type: 'easy' },
+            { id: 'm3', name: 'Uống đủ nước & Skin care', points: 10, type: 'easy' },
+            { id: 'm4', name: 'Khen người ấy 1 câu thật lòng', points: 15, type: 'easy' },
+
+            // --- MEDIUM: KẾT NỐI & HỌC TẬP (Tốn thời gian một chút) ---
+            { id: 'm5', name: 'Call Video > 30 phút', points: 30, type: 'medium' },
+            { id: 'm6', name: 'Học bài/Làm việc tập trung 2h', points: 40, type: 'medium' }, // Cùng nhau tiến bộ
+            { id: 'm7', name: 'Kể chuyện/Tâm sự ngày hôm nay', points: 35, type: 'medium' },
+            { id: 'm8', name: 'Gửi ảnh đồ ăn/Check-in', points: 25, type: 'medium' },
+
+            // --- HARD: HÀNH ĐỘNG THỰC TẾ (Cần duyệt - Điểm cao) ---
+            { id: 'm9', name: 'Massage/Đấm lưng 20p', points: 80, type: 'hard' }, // Tăng thời gian và điểm
+            { id: 'm10', name: 'Mua đồ ăn/Ship trà sữa', points: 100, type: 'hard' }, // Tốn tiền nên điểm cao
+            { id: 'm11', name: 'Chủ động làm hòa/Không dỗi', points: 150, type: 'hard' }, // Nhiệm vụ khó nhất nhưng giá trị nhất
+            { id: 'm12', name: 'Giặt đồ/Dọn phòng hộ', points: 120, type: 'hard' } // Hành động thực tế chia sẻ gánh nặng
+        ];
+
+        const VOUCHERS = [
+            // --- CẤP ĐỘ 1: CHĂM SÓC & SAI VẶT (Giá rẻ - Dễ đổi) ---
+            { id: 'v1', name: 'Đấm Lưng 15p', price: 300, icon: '💆‍♂️' },
+            { id: 'v2', name: 'Sấy Tóc Hộ', price: 400, icon: '💇‍♀️' },
+            { id: 'v3', name: 'Rửa Bát Hộ', price: 500, icon: '🍽️' },
+            { id: 'v4', name: 'Làm Xe Ôm 1 Ngày', price: 600, icon: '🛵' },
+
+            // --- CẤP ĐỘ 2: QUYỀN LỰC (Giá vừa - Dùng khi cãi nhau/lười biếng) ---
+            { id: 'v5', name: 'Xóa Giận Ngay', price: 1000, icon: '🏳️' }, 
+            { id: 'v6', name: 'Ngủ Nướng (Ko gọi)', price: 800, icon: '😴' },
+            { id: 'v7', name: 'Quyền "Im Lặng"', price: 1200, icon: '🤫' }, // Bắt đối phương ngừng càm ràm
+            { id: 'v8', name: 'Thắng 1 Cuộc Cãi Vã', price: 1500, icon: '👑' }, // Tối thượng
+
+            // --- CẤP ĐỘ 3: "BẠO" & THÂN MẬT (Dành cho người chơi hệ 'Liều') ---
+            { id: 'v9', name: 'Hôn Môi 1 Phút', price: 2000, icon: '💋' }, // Không được dứt ra giữa chừng
+            { id: 'v10', name: 'Cắn Yêu (Đánh Dấu)', price: 2500, icon: '😈' }, // Cắn nhẹ thôi nha
+            { id: 'v11', name: 'Massage Full Body', price: 3000, icon: '💆' }, // Dịch vụ tận tình A-Z (massage thôi nhé!)
+            { id: 'v12', name: 'Mặc Đồ Theo Ý Thích', price: 3500, icon: '👗' }, // Người kia chọn bộ nào phải mặc bộ đó 1 buổi
+            { id: 'v13', name: 'Làm "Gối Ôm" 1 Đêm', price: 4000, icon: '🛌' }, // Chỉ được ôm ngủ, cấm trốn
+            { id: 'v14', name: '1 Yêu Cầu Bất Kỳ', price: 5000, icon: '🃏' } // Voucher quyền lực nhất: Muốn gì được nấy (trong khả năng)
+        ];
+
+        let currentUser = localStorage.getItem('loveUser');
+        let unreadCount = 0;
+        let isChatActive = false;
+        let selectedMsgId = null;
+        let selectedMsgText = "";
+        let typingTimeout;
+
+        // ONESIGNAL INIT
+        window.OneSignalDeferred = window.OneSignalDeferred || [];
+        OneSignalDeferred.push(function(OneSignal) {
+            OneSignal.init({ appId: ONESIGNAL_APP_ID, allowLocalhostAsSecureOrigin: true });
+            OneSignal.User.PushSubscription.addEventListener("change", e => {
+                const isOn = e.current.optedIn;
+                const toggle = document.getElementById('notifToggle');
+                if(toggle) toggle.checked = isOn;
+                if(isOn && currentUser) {
+                    // Cập nhật ID mới nhất lên Firebase
+                    db.ref('users/'+currentUser+'/osID').set(OneSignal.User.PushSubscription.id);
+                }
+            });
+            // Set trạng thái ban đầu cho nút toggle
+            setTimeout(() => { 
+                const toggle = document.getElementById('notifToggle');
+                if(toggle) toggle.checked = OneSignal.User.PushSubscription.optedIn; 
+            }, 1000);
+        });
+
+        function togglePush() {
+            OneSignalDeferred.push(function(OneSignal) {
+                if(document.getElementById('notifToggle').checked) OneSignal.User.PushSubscription.optIn();
+                else OneSignal.User.PushSubscription.optOut();
+            });
+        }
+
+        if (currentUser) { document.getElementById('loginScreen').style.display = 'none'; initApp(); }
+
+        function handleLogin() {
+            const u = document.getElementById('username').value.trim();
+            const p = document.getElementById('password').value.trim();
+            if (ACCOUNTS[u] && ACCOUNTS[u] === p) {
+                currentUser = u; localStorage.setItem('loveUser', u);
+                document.getElementById('loginScreen').style.display = 'none';
+                initApp(); confetti({ particleCount: 150, spread: 70, origin: { y: 0.6 } });
+            } else { 
+                document.getElementById('loginError').style.display = 'block'; 
+                document.getElementById('password').value = '';
+            }
+        }
+        function togglePassword(icon) {
+            const input = document.getElementById('password');
+            if(input.type === "password") { input.type = "text"; icon.classList.add('active'); icon.classList.replace('fa-eye', 'fa-eye-slash'); }
+            else { input.type = "password"; icon.classList.remove('active'); icon.classList.replace('fa-eye-slash', 'fa-eye'); }
+        }
+        function logout() { 
+            if(currentUser) db.ref('chatStatus/' + currentUser + '/active').set(false);
+            localStorage.removeItem('loveUser'); 
+            location.reload(); 
+        }
+
+        function initApp() {
+            createHearts(); loadSettings(); loadEvents(); loadMemories(); loadChat(); loadStreak(); loadStoreData();
+            
+            // Cập nhật ID OneSignal khi vào app để đảm bảo ID luôn mới
+            setTimeout(() => {
+                if(window.OneSignalDeferred) OneSignalDeferred.push(OS => {
+                    const id = OS.User.PushSubscription.id;
+                    if(id && currentUser) db.ref('users/'+currentUser+'/osID').set(id);
+                });
+            }, 3000);
+        }
+
+        // --- NEW LOVE STORE LOGIC (ADMIN MODE) ---
+        function loadStoreData() {
+            document.getElementById('storeAvatar').style.backgroundImage = `url('${AVATARS[currentUser]}')`;
+            const today = new Date().toDateString();
+            
+            // 1. Load Points
+            db.ref('loveStore/points').on('value', s => {
+                const points = s.val() || 0;
+                document.getElementById('storePoints').innerText = points + " ❤️";
+                
+                const levels = [
+                    { name: "Mới Yêu", min: 0 }, { name: "Gắn Kết", min: 100 },
+                    { name: "Tri Kỷ", min: 500 }, { name: "Say Đắm", min: 1000 },
+                    { name: "Vợ Chồng Son", min: 2000 }
+                ];
+                let currentLvl = 0;
+                for(let i=0; i<levels.length; i++) if(points >= levels[i].min) currentLvl = i;
+                
+                const nextLvlPoints = levels[currentLvl+1] ? levels[currentLvl+1].min : points;
+                const prevLvlPoints = levels[currentLvl].min;
+                const percent = Math.min(100, Math.max(0, ((points - prevLvlPoints) / (nextLvlPoints - prevLvlPoints)) * 100));
+                
+                document.getElementById('storeRank').innerText = `Level ${currentLvl+1}: ${levels[currentLvl].name}`;
+                document.getElementById('storeProgressBar').style.width = percent + "%";
+            });
+
+            // 2. Render Missions
+            db.ref(`loveStore/missions/${today}`).on('value', s => {
+                const statusMap = s.val() || {};
+                const list = document.getElementById('missionList');
+                list.innerHTML = "";
+                
+                if(currentUser === "KhanhHuyen") {
+                    MISSIONS.forEach(m => {
+                        const key = `${m.id}_KhanhHuyen`;
+                        const status = statusMap[key] || 'new';
+                        let btnHtml = "";
+                        if(status === 'new') {
+                                if(m.type === 'hard') btnHtml = `<button class="mission-btn do" onclick="doMission('${m.id}', true)">Làm</button>`;
+                                else btnHtml = `<button class="mission-btn do" onclick="doMission('${m.id}', false)">Xong</button>`;
+                        } else if (status === 'wait') {
+                                btnHtml = `<button class="mission-btn wait"><i class="fas fa-clock"></i> Chờ duyệt</button>`;
+                        } else {
+                                btnHtml = `<button class="mission-btn done"><i class="fas fa-check"></i> Đã xong</button>`;
+                        }
+
+                        list.innerHTML += `
+                        <div class="mission-item">
+                            <div class="mission-info">
+                                <span class="mission-name">${m.name}</span>
+                                <span class="mission-points">+${m.points} Tim</span>
+                            </div>
+                            ${btnHtml}
+                        </div>`;
+                    });
+                } else if (currentUser === "VanGiang") {
+                    let pendingCount = 0;
+                    MISSIONS.forEach(m => {
+                        const key = `${m.id}_KhanhHuyen`;
+                        const status = statusMap[key] || 'new';
+                        let btnHtml = "";
+                        let itemStyle = "";
+                        
+                        if(status === 'wait') {
+                            btnHtml = `<button class="mission-btn approve" onclick="approveMission('${m.id}', 'KhanhHuyen', ${m.points})">Duyệt ngay ✅</button>`;
+                            itemStyle = "background:#fff8e1; border-left:4px solid #ff9f43;";
+                            pendingCount++;
+                        } else if (status === 'done') {
+                            btnHtml = `<span style="color:#2ed573; font-size:0.8rem;"><i class="fas fa-check-circle"></i> Đã duyệt</span>`;
+                        } else {
+                            btnHtml = `<span style="color:#ccc; font-size:0.8rem;">Chưa làm</span>`;
+                        }
+
+                        const html = `
+                        <div class="mission-item" style="${itemStyle}">
+                            <div class="mission-info">
+                                <span class="mission-name">${m.name}</span>
+                                <span class="mission-points">${status === 'wait' ? '⚠️ Vợ báo cáo hoàn thành' : '+' + m.points + ' Tim'}</span>
+                            </div>
+                            ${btnHtml}
+                        </div>`;
+                        if(status === 'wait') list.innerHTML = html + list.innerHTML;
+                        else list.innerHTML += html;
+                    });
+                    if(pendingCount > 0) list.innerHTML = `<div style="padding:10px; color:#ff9f43; font-weight:bold; background:#fff3e0; margin-bottom:10px; border-radius:10px;">⚡ Có ${pendingCount} nhiệm vụ cần anh duyệt!</div>` + list.innerHTML;
+                }
+            });
+
+            // 3. Render Vouchers
+            const vList = document.getElementById('voucherList');
+            vList.innerHTML = "";
+            VOUCHERS.forEach(v => {
+                vList.innerHTML += `
+                <div class="voucher-card" onclick="buyVoucher('${v.name}', ${v.price})">
+                    <div class="voucher-icon">${v.icon}</div>
+                    <div class="voucher-name">${v.name}</div>
+                    <div class="voucher-price">${v.price} ❤️</div>
+                </div>`;
+            });
+        }
+
+        function doMission(mId, isHard) {
+            const today = new Date().toDateString();
+            const mission = MISSIONS.find(m => m.id === mId);
+            if(isHard) {
+                    db.ref(`loveStore/missions/${today}/${mId}_${currentUser}`).set('wait');
+                    alert("Đã gửi báo cáo! Chờ chồng yêu vào duyệt nhé 😘");
+                    db.ref('messages').push({ sender: 'Hệ thống', text: `📝 ${currentUser} báo cáo hoàn thành: [ ${mission.name} ]. Vào duyệt ngay!`, ts: Date.now() });
+            } else {
+                    db.ref(`loveStore/missions/${today}/${mId}_${currentUser}`).set('done');
+                    db.ref('loveStore/points').transaction(current => (current || 0) + mission.points);
+                    confetti({ particleCount: 50, origin: { y: 0.7 } });
+            }
+        }
+
+        function approveMission(mId, partnerUser, points) {
+            const today = new Date().toDateString();
+            if(confirm("Xác nhận duyệt nhiệm vụ này cho vợ?")) {
+                db.ref(`loveStore/missions/${today}/${mId}_${partnerUser}`).set('done');
+                db.ref('loveStore/points').transaction(current => (current || 0) + points);
+                alert("Đã duyệt! +Điểm cho vợ yêu ❤️");
+                db.ref('messages').push({ sender: 'Hệ thống', text: `✅ Nhiệm vụ đã được duyệt! Cộng ${points} tim ❤️`, ts: Date.now() });
+            }
+        }
+
+        function buyVoucher(name, price) {
+            db.ref('loveStore/points').once('value', s => {
+                const cur = s.val() || 0;
+                if(cur >= price) {
+                    if(confirm(`Đổi voucher "${name}" với giá ${price} Tim?`)) {
+                        db.ref('loveStore/points').set(cur - price);
+                        alert(`Đổi thành công! Chụp màn hình lại nhé voucher: ${name}`);
+                        db.ref('messages').push({ sender: 'Shop Tình Yêu', text: `🎁 ${currentUser} đã đổi Voucher: [ ${name} ]`, ts: Date.now() });
+                        confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
+                    }
+                } else {
+                    alert("Không đủ Tim rồi! Cày thêm nhiệm vụ đi bbi.");
+                }
+            });
+        }
+
+        // --- STREAK & FEATURES ---
+        function loadStreak() {
+            db.ref('streak').on('value', s => {
+                const data = s.val() || { count: 0, lastDate: '' };
+                document.getElementById('streakNum').innerText = data.count;
+                const today = new Date().toDateString();
+                const btn = document.getElementById('btnCheckin');
+                if (data.lastDate === today) {
+                    btn.classList.add('disabled'); btn.innerText = "Đã điểm danh hôm nay ✅"; btn.disabled = true;
+                } else {
+                    btn.classList.remove('disabled'); btn.innerText = "Điểm danh ngay 🔥"; btn.disabled = false;
+                }
+            });
+        }
+        function doCheckIn() {
+            const today = new Date().toDateString();
+            db.ref('streak').once('value').then(s => {
+                let data = s.val() || { count: 0, lastDate: '' };
+                if (data.lastDate !== today) {
+                    data.count++; data.lastDate = today;
+                    db.ref('streak').set(data);
+                    confetti({ particleCount: 150, spread: 80, origin: { y: 0.6 } });
+                    db.ref('messages').push({ sender: currentUser, text: `🔥 Đã điểm danh! Streak: ${data.count} ngày`, ts: Date.now() });
+                }
+            });
+        }
+        function setAppBadge(count) { if ('setAppBadge' in navigator) navigator.setAppBadge(count).catch(e=>{}); }
+        function clearAppBadge() { if ('clearAppBadge' in navigator) navigator.clearAppBadge().catch(e=>{}); }
+
+        function switchTab(tab, el) {
+            if (tab === 'chat') {
+                enterChatMode();
+            } else {
+                document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+                document.getElementById('tab-'+tab).classList.add('active');
+                document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+                if(el) el.classList.add('active');
+            }
+        }
+
+        function enterChatMode() {
+            isChatActive = true; unreadCount = 0;
+            document.getElementById('chat-badge').style.display = 'none';
+            clearAppBadge();
+            document.getElementById('tab-chat').classList.add('active');
+            document.querySelector('.bottom-nav').classList.add('hidden');
+            
+            db.ref('chatStatus/' + currentUser + '/active').set(true);
+            db.ref('chatStatus/' + currentUser + '/active').onDisconnect().set(false);
+
+            const otherUser = (currentUser === "VanGiang") ? "KhanhHuyen" : "VanGiang";
+            const otherName = (currentUser === "VanGiang") ? "Vợ Yêu 🎀" : "Chồng Yêu 🐻";
+            document.getElementById('chatHeaderName').innerText = otherName;
+            document.getElementById('chatHeaderAvatar').style.backgroundImage = `url('${AVATARS[otherUser]}')`;
+            setTimeout(() => document.getElementById('messageList').scrollTop = document.getElementById('messageList').scrollHeight, 100);
+        }
+
+        function exitChatMode() {
+            isChatActive = false;
+            db.ref('chatStatus/' + currentUser + '/active').set(false);
+            document.getElementById('tab-chat').classList.remove('active');
+            document.querySelector('.bottom-nav').classList.remove('hidden');
+            switchTab('home', document.querySelector('.nav-item')); 
+        }
+
+        function handleTyping() {
+            const receiver = (currentUser === "VanGiang") ? "KhanhHuyen" : "VanGiang";
+            db.ref('chatStatus/' + currentUser + '/typing').set(true);
+            clearTimeout(typingTimeout);
+            typingTimeout = setTimeout(() => {
+                db.ref('chatStatus/' + currentUser + '/typing').set(false);
+            }, 2000);
+        }
+
+        function formatTime(ts) {
+            const d = new Date(ts);
+            return d.getHours().toString().padStart(2, '0') + ':' + d.getMinutes().toString().padStart(2, '0');
+        }
+
+        function loadChat() {
+            const msgList = document.getElementById('messageList');
+            const receiver = (currentUser === "VanGiang") ? "KhanhHuyen" : "VanGiang";
+
+            db.ref('chatStatus/' + receiver + '/active').on('value', snapshot => {
+                const isOnline = snapshot.val();
+                const statusEl = document.getElementById('chatHeaderStatus');
+                if(statusEl) {
+                    if(isOnline) {
+                        statusEl.innerHTML = '<i class="fas fa-circle" style="font-size:6px;"></i> Đang hoạt động';
+                        statusEl.style.color = '#2ed573';
+                        document.querySelectorAll('.seen-icon').forEach(icon => icon.classList.add('active'));
+                    } else {
+                        statusEl.innerHTML = '<i class="far fa-circle" style="font-size:6px;"></i> Ngoại tuyến';
+                        statusEl.style.color = '#ccc';
+                    }
+                }
+            });
+
+            db.ref('chatStatus/' + receiver + '/typing').on('value', s => {
+                document.getElementById('typingIndicator').style.display = s.val() ? 'flex' : 'none';
+                if(s.val()) msgList.scrollTop = msgList.scrollHeight;
+            });
+
+            db.ref('messages').off();
+            db.ref('messages').limitToLast(50).on('child_added', snapshot => {
+                const data = snapshot.val();
+                const isMine = data.sender === currentUser;
+
+                if (!isMine && !isChatActive) {
+                    unreadCount++;
+                    const badge = document.getElementById('chat-badge');
+                    badge.style.display = 'flex';
+                    badge.innerText = unreadCount > 9 ? '9+' : unreadCount;
+                    setAppBadge(unreadCount);
+                    if(navigator.vibrate) navigator.vibrate([200]);
+                }
+
+                const row = document.createElement('div');
+                row.className = `msg-row ${isMine ? 'mine' : 'theirs'}`;
+                row.setAttribute('data-id', snapshot.key);
+
+                if(!isMine) {
+                    const avatar = document.createElement('div');
+                    avatar.className = 'avatar';
+                    avatar.style.backgroundImage = `url('${AVATARS[data.sender]}')`;
+                    row.appendChild(avatar);
+                }
+
+                const bubble = document.createElement('div');
+                bubble.className = `msg ${isMine ? 'mine' : 'theirs'}`;
+                
+                let contentHtml = '';
+                if (data.image) {
+                    contentHtml = `<img src="${data.image}" style="max-width: 200px; border-radius: 10px; cursor: pointer;" onclick="viewImage(this.src)">`;
+                } else {
+                    contentHtml = `<span class="msg-content">${data.text}</span>`;
+                    if(data.edited) contentHtml += '<span style="font-size:0.7rem; font-style:italic; opacity:0.6; display:block; text-align:right;">(đã sửa)</span>';
+                }
+
+                if (data.type === 'buzz' && !isMine) {
+                    if(navigator.vibrate) navigator.vibrate([500, 200, 500]);
+                    bubble.style.animation = "shake 0.5s ease-in-out"; 
+                }
+
+                let timeStr = formatTime(data.ts);
+                let statusIcon = isMine ? '<i class="fas fa-check-circle seen-icon"></i>' : '';
+                bubble.innerHTML = `${contentHtml}<div class="msg-footer"><span class="msg-time">${timeStr}</span>${statusIcon}</div>`;
+                
+                if(isMine) {
+                    let timer;
+                    bubble.addEventListener('touchstart', () => timer = setTimeout(() => openOptModal(snapshot.key, data.text), 600));
+                    bubble.addEventListener('touchend', () => clearTimeout(timer));
+                    bubble.addEventListener('contextmenu', (e) => { e.preventDefault(); openOptModal(snapshot.key, data.text); });
+                }
+
+                row.appendChild(bubble);
+                msgList.appendChild(row);
+                if(isChatActive) msgList.scrollTop = msgList.scrollHeight;
+                
+                db.ref('chatStatus/' + receiver + '/active').once('value', s => { 
+                    if(s.val()) row.querySelector('.seen-icon')?.classList.add('active'); 
+                });
+            });
+
+            db.ref('messages').on('child_removed', s => {
+                const el = document.querySelector(`[data-id="${s.key}"]`);
+                if(el) el.remove();
+            });
+            db.ref('messages').on('child_changed', s => {
+                const el = document.querySelector(`[data-id="${s.key}"] .msg-content`);
+                if(el) el.innerText = s.val().text + " (đã sửa)";
+            });
+        }
+
+        // --- EXTRAS ---
+        function viewImage(src) {
+            document.getElementById('imgViewerContent').src = src;
+            document.getElementById('imgViewer').style.display = 'flex';
+        }
+
+        function togglePlusMenu() {
+            document.getElementById('plusMenu').classList.toggle('show');
+        }
+
+        document.addEventListener('click', function(e) {
+            const menu = document.getElementById('plusMenu');
+            const btn = document.querySelector('.fa-plus-circle');
+            if (menu && !menu.contains(e.target) && e.target !== btn) {
+                menu.classList.remove('show');
+            }
+        });
+
+        function openRPSModal() {
+            togglePlusMenu();
+            document.getElementById('rpsModal').style.display = 'flex';
+        }
+
+        function submitRPS(choice) {
+            document.getElementById('rpsModal').style.display = 'none';
+            db.ref('currentRPS').once('value').then(snapshot => {
+                const gameData = snapshot.val();
+                if (!gameData) {
+                    db.ref('currentRPS').set({ player1: currentUser, choice1: choice });
+                    db.ref('messages').push({ sender: currentUser, text: "👊 Đã ra đòn bí mật! Đến lượt bạn.", ts: Date.now() });
+                    sendPushNotification("👊 Người ấy đã ra đòn Oẳn Tù Xì! Đến lượt bạn.");
+                } else {
+                    if (gameData.player1 === currentUser) { alert("Bạn đã chọn rồi!"); return; }
+                    const p1 = gameData.choice1;
+                    const p2 = choice;
+                    let resultText = "";
+                    if (p1 === p2) resultText = "Hòa rồi! 🤝";
+                    else if ((p1 === 'rock' && p2 === 'scissors') || (p1 === 'paper' && p2 === 'rock') || (p1 === 'scissors' && p2 === 'paper')) {
+                        resultText = `${gameData.player1} thắng! 🎉 (${getIcon(p1)} > ${getIcon(p2)})`;
+                    } else {
+                        resultText = `${currentUser} thắng! 🎉 (${getIcon(p2)} > ${getIcon(p1)})`;
+                    }
+                    db.ref('messages').push({ sender: 'Hệ thống', text: `Kết quả Oẳn Tù Xì:\n${gameData.player1}: ${getIcon(p1)}\n${currentUser}: ${getIcon(p2)}\n\n👉 ${resultText}`, ts: Date.now() });
+                    db.ref('currentRPS').remove();
+                }
+            });
+        }
+        function getIcon(c) { if(c==='rock') return '👊'; if(c==='paper') return '✋'; if(c==='scissors') return '✌️'; return ''; }
+
+        function handleDice() {
+            db.ref('messages').push({ sender: currentUser, text: `🎲 Đã tung được: ${Math.floor(Math.random()*6)+1} điểm!`, ts: Date.now() });
+            togglePlusMenu();
+        }
+        function handleFood() {
+            const f = ["Phở bò 🍜", "Bún chả 🥓", "Cơm tấm 🍛", "Pizza 🍕", "Lẩu 🥘", "Sushi 🍣", "Gà rán 🍗", "Trà sữa 🧋"];
+            db.ref('messages').push({ sender: currentUser, text: `❓ Ăn gì nhỉ? Chốt: ${f[Math.floor(Math.random()*f.length)]}`, ts: Date.now() });
+            togglePlusMenu();
+        }
+
+        function handleImage(input) {
+            const file = input.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(event) {
+            const img = new Image();
+            img.onload = function() {
+                const canvas = document.createElement('canvas');
+                const ctx = canvas.getContext('2d');
+                const maxWidth = 800;
+                let width = img.width;
+                let height = img.height;
+                if (width > maxWidth) { height *= maxWidth / width; width = maxWidth; }
+                canvas.width = width; canvas.height = height;
+                ctx.drawImage(img, 0, 0, width, height);
+                const dataUrl = canvas.toDataURL('image/jpeg', 0.7);
+                db.ref('messages').push({ sender: currentUser, image: dataUrl, text: "📷 Đã gửi ảnh", ts: Date.now() });
+                showToast("Đã gửi ảnh!", "success");
+            }
+            img.src = event.target.result;
+            }
+            reader.readAsDataURL(file);
+            togglePlusMenu();
+        }
+
+        function sendMessage() {
+            const input = document.getElementById('msgInput');
+            const text = input.value.trim();
+            if(text) {
+                db.ref('messages').push({ sender: currentUser, text: text, ts: Date.now() });
+                sendPushNotification(text);
+                input.value = "";
+                db.ref('chatStatus/' + currentUser + '/typing').set(false);
+            }
+        }
+
+        // ============================================
+        // 👇 HÀM GỬI THÔNG BÁO ĐÃ SỬA LẠI CHUẨN NHẤT 👇
+        // ============================================
+        function sendPushNotification(msg) {
+            const receiver = (currentUser === "VanGiang") ? "KhanhHuyen" : "VanGiang";
+            
+            // Lấy ID người nhận từ Firebase
+            db.ref('users/'+receiver+'/osID').once('value').then(snap => {
+                const playerID = snap.val();
+                
+                if(playerID) {
+                    // Sử dụng corsproxy.io để vượt qua lỗi CORS của trình duyệt
+                    fetch('https://corsproxy.io/?https://onesignal.com/api/v1/notifications', {
+                        method: 'POST',
+                        headers: {
+                            // Dùng REST API Key từ biến cấu hình ở trên
+                            'Authorization': 'Basic ' + ONESIGNAL_REST_API_KEY,
+                            'content-type': 'application/json'
+                        },
+                        body: JSON.stringify({
+                            app_id: ONESIGNAL_APP_ID,
+                            include_player_ids: [playerID],
+                            headings: {"en": "Tin nhắn mới 💌"},
+                            contents: {"en": msg},
+                            // Khi bấm vào thông báo sẽ mở lại trang web này
+                            url: window.location.href 
+                        })
+                    })
+                    .then(response => {
+                        if(response.ok) console.log("Đã gửi thông báo thành công!");
+                        else console.log("Lỗi gửi thông báo:", response.status);
+                    })
+                    .catch(error => {
+                        console.error("Lỗi mạng khi gửi thông báo:", error);
+                    });
+                } else {
+                    console.log("Người nhận chưa bật thông báo hoặc chưa có ID.");
+                }
+            });
+        }
+
+        function selectMood(m) {
+            sendMessage(); db.ref('messages').push({ sender: currentUser, text: `[Cảm xúc] Đang thấy ${m}`, ts: Date.now() });
+            alert("Đã gửi cảm xúc!");
+        }
+
+        function loadSettings() {
+            db.ref('settings/startDate').on('value', s => {
+                if(s.val()) {
+                    const d = new Date(s.val());
+                    const diff = Math.floor((new Date() - d) / 86400000);
+                    document.getElementById('daysCount').innerText = diff + " Ngày";
+                    const day = d.getDate().toString().padStart(2, '0');
+                    const month = (d.getMonth() + 1).toString().padStart(2, '0');
+                    const year = d.getFullYear();
+                    document.getElementById('startDateDisplay').innerText = `Từ ngày: ${day}/${month}/${year}`;
+                } else {
+                    const today = new Date().toISOString().split('T')[0];
+                    db.ref('settings/startDate').set(today);
+                }
+            });
+        }
+        function saveSettings() { db.ref('settings/startDate').set(document.getElementById('settingStartDate').value); alert("Lưu thành công!"); }
+
+        function loadEvents() {
+            db.ref('events').on('value', s => {
+                const list = document.getElementById('eventList'); list.innerHTML = "";
+                const today = new Date().toISOString().split('T')[0];
+                let evts = [];
+                evts.push({ name: "Tết Dương Lịch 🎉", date: `${new Date().getFullYear()}-01-01` });
+                evts.push({ name: "Valentine 💝", date: `${new Date().getFullYear()}-02-14` });
+                evts.push({ name: "Sinh nhật Giang 🎂", date: `${new Date().getFullYear()}-02-19` });
+                evts.push({ name: "Sinh nhật Huyền 🎂", date: `${new Date().getFullYear()}-11-20` });
+                s.forEach(c => evts.push(c.val()));
+                evts.sort((a, b) => a.date.localeCompare(b.date));
+                evts.forEach(evt => {
+                    const d = Math.ceil((new Date(evt.date) - new Date())/86400000);
+                    if(evt.date >= today && list.children.length < 5) {
+                        list.innerHTML += `<div style="display:flex; justify-content:space-between; padding:10px 0; border-bottom:1px solid #eee;"><span>${evt.name}</span><b style="color:var(--primary)">Còn ${d} ngày</b></div>`;
+                    }
+                });
+            });
+        }
+        function saveEvent() { db.ref('events').push({ name: document.getElementById('evtName').value, date: document.getElementById('evtDate').value }); document.getElementById('eventModal').style.display='none'; }
+
+        function loadMemories() {
+            db.ref('memories').on('value', s => {
+                const list = document.getElementById('memoryList'); list.innerHTML = "";
+                let arr = [];
+                s.forEach(c => arr.push(c.val()));
+                arr.reverse().forEach(m => {
+                    list.innerHTML += `<div class="card" style="border-left:5px solid var(--primary)"><b>${m.title}</b><br><small>${m.date}</small><p>${m.content}</p></div>`;
+                });
+            });
+        }
+        function saveMemory() { db.ref('memories').push({ title: document.getElementById('memTitle').value, date: document.getElementById('memDate').value, content: document.getElementById('memContent').value }); document.getElementById('memoryModal').style.display='none'; }
+
+        function createHearts() {
+            const c = document.getElementById('bgHearts');
+            c.innerHTML = ''; 
+            for(let i=0; i<30; i++) {
+                const h = document.createElement('div'); h.className='bg-heart';
+                h.style.left = Math.random()*100+'vw';
+                h.style.animationDelay = Math.random()*5+'s';
+                h.style.animationDuration = (Math.random()*10+5)+'s';
+                let scale = Math.random() * 0.8 + 0.5;
+                h.style.transform = `scale(${scale}) rotate(45deg)`;
+                c.appendChild(h);
+            }
+        }
+
+        function openOptModal(id, txt) { selectedMsgId=id; selectedMsgText=txt; document.getElementById('optOverlay').style.display='block'; setTimeout(()=>document.getElementById('optModal').classList.add('show'),10); }
+        function closeOptModal() { document.getElementById('optModal').classList.remove('show'); setTimeout(()=>document.getElementById('optOverlay').style.display='none',300); }
+        function triggerDelete() { if(confirm('Xóa nha?')) db.ref('messages/'+selectedMsgId).remove(); closeOptModal(); }
+        function triggerEdit() { const t = prompt('Sửa thành:', selectedMsgText); if(t) db.ref('messages/'+selectedMsgId).update({text:t, edited:true}); closeOptModal(); }
+
+        window.addEventListener('beforeunload', () => { if(currentUser) db.ref('chatStatus/' + currentUser + '/active').set(false); });
+    </script>
+
+</body>
+</html>
